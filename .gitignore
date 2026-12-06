@@ -15,6 +15,7 @@ dist/
 .DS_Store
 Thumbs.db
 
-# Reference archives and backups (local only)
+# Reference archives, local docs, and backups (local only)
 reference/
+documentation/
 zenyth-clan-system/
