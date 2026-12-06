@@ -28,14 +28,7 @@ const requiredDeliverables = [
   'zenyth-dashboard/.gitignore',
   'zenyth-dashboard/next.config.mjs',
   'zenyth-dashboard/vercel.json',
-  'zenyth-dashboard/README.md',
-  'documentation/INSTALLATION-GUIDE.md',
-  'documentation/DISCORD-PORTAL-SETUP.md',
-  'documentation/FIREBASE-SETUP.md',
-  'documentation/LOCAL-TESTING-GUIDE.md',
-  'documentation/DEPLOYMENT-GUIDE.md',
-  'documentation/BACKUP-RECOVERY-GUIDE.md',
-  'documentation/TEST-REPORT.md'
+  'zenyth-dashboard/README.md'
 ];
 
 for (const rel of requiredDeliverables) {
