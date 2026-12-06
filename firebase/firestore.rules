@@ -1,0 +1,12 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // All Zenyth client and browser access is denied.
+    // Every read and write must originate from trusted backend environments
+    // (zenyth-bot worker and zenyth-dashboard Next.js server routes)
+    // using the Firebase Admin SDK.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
