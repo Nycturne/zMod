@@ -1,6 +1,7 @@
 import { Field } from '../database/firebase.js';
-import { computeLevelFromXp, resolveRankTier } from '../database/schema.js';
-import { syncMemberRankRole } from './memberSyncService.js';
+import { computeLevelFromXp } from '../database/schema.js';
+import { buildRankProgressionFields } from './memberSyncService.js';
+import { handleEligibleMessageReward } from './rewardsCoordinator.js';
 
 /**
  * Award cooldown-gated message XP without storing message content.
@@ -44,15 +45,12 @@ export async function awardMessageXp(context, message) {
     const memberData = memberSnap.data();
     const prevXp = Number(memberData.xp) || 0;
     const nextXp = prevXp + xpAmount;
-    const prevTierId = memberData.clanRankId ?? null;
-    const nextTier = resolveRankTier(rankTiers, memberData.elo ?? xpConfig.startingElo, nextXp);
+    const prog = buildRankProgressionFields(memberData, memberData.elo ?? xpConfig.startingElo, nextXp, rankTiers);
     const nextLevel = computeLevelFromXp(nextXp, xpConfig.levelXpBase);
 
     tx.update(memberRef, {
       xp: nextXp,
-      clanRankId: nextTier.id,
-      clanRankName: nextTier.name,
-      clanRankOrder: nextTier.order ?? 0,
+      ...prog.fields,
       updatedAt: Field.serverTimestamp()
     });
 
@@ -80,13 +78,12 @@ export async function awardMessageXp(context, message) {
       xpAwarded: xpAmount,
       totalXp: nextXp,
       level: nextLevel,
-      tierChanged: prevTierId !== nextTier.id,
-      nextTier
+      calculatedTier: prog.calculatedTier
     };
   });
 
-  if (outcome.awarded && outcome.tierChanged) {
-    await syncMemberRankRole(context, message.guild, userId).catch(() => {});
+  if (outcome.awarded) {
+    await handleEligibleMessageReward(context, message).catch(() => {});
   }
 
   return outcome;
@@ -116,15 +113,12 @@ export async function awardMemberXp(context, { guild, userId, amount, source = '
 
     const memberData = memberSnap.data();
     const nextXp = (Number(memberData.xp) || 0) + safeAmount;
-    const prevTierId = memberData.clanRankId ?? null;
-    const nextTier = resolveRankTier(rankTiers, memberData.elo ?? xpConfig.startingElo, nextXp);
+    const prog = buildRankProgressionFields(memberData, memberData.elo ?? xpConfig.startingElo, nextXp, rankTiers);
     const nextLevel = computeLevelFromXp(nextXp, xpConfig.levelXpBase);
 
     tx.update(memberRef, {
       xp: nextXp,
-      clanRankId: nextTier.id,
-      clanRankName: nextTier.name,
-      clanRankOrder: nextTier.order ?? 0,
+      ...prog.fields,
       updatedAt: Field.serverTimestamp()
     });
 
@@ -148,13 +142,9 @@ export async function awardMemberXp(context, { guild, userId, amount, source = '
       awarded: true,
       nextXp,
       nextLevel,
-      tierChanged: prevTierId !== nextTier.id,
-      nextTier
+      nextTier: prog.calculatedTier
     };
   });
 
-  if (result.awarded && result.tierChanged && guild) {
-    await syncMemberRankRole(context, guild, userId).catch(() => {});
-  }
   return result;
 }

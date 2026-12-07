@@ -165,7 +165,7 @@ test('two-way role computation and rank sync preserve unrelated and administrati
   assert.equal(update.nextRoleIds.includes('r_mgr'), false);
   assert.equal(update.nextRoleIds.includes('r_d'), false);
 
-  // Verify syncMemberRankRole never removes Manager or unrelated roles
+  // Verify syncMemberRankRole never mutates Discord roles (nor removes Manager/unrelated roles)
   const removed = [];
   const added = [];
   const fakeDiscordMember = {
@@ -237,8 +237,8 @@ test('two-way role computation and rank sync preserve unrelated and administrati
     '333333333333333333'
   );
 
-  assert.deepEqual(removed, ['r_d']);
-  assert.deepEqual(added, ['r_a']);
+  assert.deepEqual(removed, []);
+  assert.deepEqual(added, []);
   assert.equal(removed.includes('r_mgr'), false);
   assert.equal(removed.includes('r_admin_unrelated'), false);
   assert.equal(COMMUNITY_ROLE_DEFINITIONS.length, 5);

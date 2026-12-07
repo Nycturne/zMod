@@ -1,7 +1,7 @@
-import { getGuildRefs } from './firebase-admin';
-import { getDashboardServerEnv } from './env';
-import { fetchGuildRolesMap } from './discord';
-import { computeWinRate, memberAvatarUrl, serializeTimestamp } from './formatters';
+import { getGuildRefs } from './firebase-admin.js';
+import { getDashboardServerEnv } from './env.js';
+import { fetchGuildRolesMap } from './discord.js';
+import { computeWinRate, memberAvatarUrl, serializeTimestamp } from './formatters.js';
 
 if (typeof window !== 'undefined') {
   throw new Error('clan-data.js must only be imported on the server.');
@@ -58,6 +58,8 @@ export function sanitizeMemberRecord(id, data, rolesMap = null) {
     clanRankName: competitiveRank.name || data.clanRankName || 'Unranked',
     clanRankOrder: Number(competitiveRank.order ?? data.clanRankOrder) || 0,
     competitiveRank,
+    calculatedRank: data.calculatedRank && typeof data.calculatedRank === 'object' ? data.calculatedRank : null,
+    roleDiscrepancy: Boolean(data.roleDiscrepancy),
     clanRoles,
     discordRoles,
     roles: resolvedRoles,
@@ -70,6 +72,18 @@ export function sanitizeMemberRecord(id, data, rolesMap = null) {
           lastAttemptAt: serializeTimestamp(data.roleSyncStatus.lastAttemptAt)
         }
       : { status: 'synced', error: null, retryCount: 0, lastAttemptAt: null },
+    tokens: Number(data.tokens) || 0,
+    lifetimeTokensEarned: Number(data.lifetimeTokensEarned) || 0,
+    lifetimeTokensSpent: Number(data.lifetimeTokensSpent) || 0,
+    streak: Number(data.streak) || 0,
+    longestStreak: Number(data.longestStreak) || 0,
+    streakFreezes: Number(data.streakFreezes) || 0,
+    lastDailyClaimDay: data.lastDailyClaimDay || null,
+    milestonesUnlocked: Array.isArray(data.milestonesUnlocked) ? data.milestonesUnlocked : [],
+    seasonXp: Number(data.seasonXp) || 0,
+    activeSeasonId: data.activeSeasonId || 'season_1',
+    battlePassPremium: Boolean(data.battlePassPremium),
+    activeCosmetics: data.activeCosmetics && typeof data.activeCosmetics === 'object' ? data.activeCosmetics : {},
     joinedAt: serializeTimestamp(data.joinedAt)
   };
 }

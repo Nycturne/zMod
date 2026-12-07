@@ -28,8 +28,19 @@ export const profileCommand = {
         { name: 'Record', value: `${wins}W / ${losses}L / ${draws}D`, inline: true },
         { name: 'Win Rate', value: `${winRate}%`, inline: true },
         { name: 'Matches Played', value: String(memberData.matchesPlayed ?? 0), inline: true },
+        { name: 'Zenyth Tokens', value: `${memberData.tokens ?? 0} ZT`, inline: true },
+        { name: 'Daily Streak', value: `${memberData.streak ?? 0}d (Best ${memberData.longestStreak ?? 0}d)`, inline: true },
+        { name: 'Season XP', value: `${memberData.seasonXp ?? 0} SXP`, inline: true },
         { name: 'Joined Server', value: formatDiscordTimestamp(memberData.joinedAt, 'D'), inline: true }
       );
+
+    if (memberData.activeCosmetics?.title || memberData.activeCosmetics?.badge) {
+      const cosParts = [];
+      if (memberData.activeCosmetics.title) cosParts.push(`Title: **${memberData.activeCosmetics.title}**`);
+      if (memberData.activeCosmetics.badge) cosParts.push(`Badge: **${memberData.activeCosmetics.badge}**`);
+      if (memberData.activeCosmetics.frame) cosParts.push(`Frame: **${memberData.activeCosmetics.frame}**`);
+      embed.addFields({ name: 'Equipped Cosmetics', value: cosParts.join(' · '), inline: false });
+    }
 
     return interaction.reply({ embeds: [embed] });
   }

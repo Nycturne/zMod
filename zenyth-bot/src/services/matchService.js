@@ -1,8 +1,9 @@
 import { Field } from '../database/firebase.js';
-import { computeLevelFromXp, resolveRankTier } from '../database/schema.js';
+import { computeLevelFromXp } from '../database/schema.js';
 import { calculate1v1Elo } from './eloService.js';
-import { syncMemberRankRole } from './memberSyncService.js';
+import { buildRankProgressionFields } from './memberSyncService.js';
 import { recordAuditEvent } from './auditLogService.js';
+import { handleVerifiedMatchRewards } from './rewardsCoordinator.js';
 
 /**
  * Build a deterministic Firestore document ID for match idempotency.
@@ -112,8 +113,10 @@ export async function record1v1Match(context, {
     const p1NextXp = (Number(p1.xp) || 0) + p1XpGain;
     const p2NextXp = (Number(p2.xp) || 0) + p2XpGain;
 
-    const p1Tier = resolveRankTier(rankTiers, eloResult.player1After, p1NextXp);
-    const p2Tier = resolveRankTier(rankTiers, eloResult.player2After, p2NextXp);
+    const p1Prog = buildRankProgressionFields(p1, eloResult.player1After, p1NextXp, rankTiers);
+    const p2Prog = buildRankProgressionFields(p2, eloResult.player2After, p2NextXp, rankTiers);
+    const p1Tier = p1Prog.calculatedTier;
+    const p2Tier = p2Prog.calculatedTier;
 
     tx.update(p1Ref, {
       elo: eloResult.player1After,
@@ -122,9 +125,7 @@ export async function record1v1Match(context, {
       wins: (Number(p1.wins) || 0) + (outcome === 'win' ? 1 : 0),
       draws: (Number(p1.draws) || 0) + (outcome === 'draw' ? 1 : 0),
       matchesPlayed: (Number(p1.matchesPlayed) || 0) + 1,
-      clanRankId: p1Tier.id,
-      clanRankName: p1Tier.name,
-      clanRankOrder: p1Tier.order ?? 0,
+      ...p1Prog.fields,
       updatedAt: Field.serverTimestamp()
     });
 
@@ -135,9 +136,7 @@ export async function record1v1Match(context, {
       losses: (Number(p2.losses) || 0) + (outcome === 'win' ? 1 : 0),
       draws: (Number(p2.draws) || 0) + (outcome === 'draw' ? 1 : 0),
       matchesPlayed: (Number(p2.matchesPlayed) || 0) + 1,
-      clanRankId: p2Tier.id,
-      clanRankName: p2Tier.name,
-      clanRankOrder: p2Tier.order ?? 0,
+      ...p2Prog.fields,
       updatedAt: Field.serverTimestamp()
     });
 
@@ -206,13 +205,6 @@ export async function record1v1Match(context, {
     };
   });
 
-  if (guild) {
-    await Promise.allSettled([
-      syncMemberRankRole(context, guild, player1Id),
-      syncMemberRankRole(context, guild, player2Id)
-    ]);
-  }
-
   await recordAuditEvent(context, {
     category: 'match',
     action: outcome === 'win' ? 'match_win_recorded' : 'match_draw_recorded',
@@ -230,6 +222,8 @@ export async function record1v1Match(context, {
       eloChanges: txResult.match.eloChanges
     }
   });
+
+  await handleVerifiedMatchRewards(context, { match: txResult.match }).catch(() => {});
 
   return txResult;
 }

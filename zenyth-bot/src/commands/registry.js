@@ -44,6 +44,19 @@ import { giveawayCommand } from './giveaways/giveaway.js';
 import { eventCommand } from './events/event.js';
 import { ticketCommand } from './tickets/ticket.js';
 
+import { dailyCommand } from './rewards/daily.js';
+import { walletCommand } from './rewards/wallet.js';
+import { streakCommand } from './rewards/streak.js';
+import { rewardsCommand } from './rewards/rewards.js';
+import { missionsCommand } from './rewards/missions.js';
+import { claimCommand } from './rewards/claim.js';
+import { shopCommand } from './rewards/shop.js';
+import { buyCommand } from './rewards/buy.js';
+import { inventoryCommand } from './rewards/inventory.js';
+import { achievementsCommand } from './rewards/achievements.js';
+import { battlepassCommand } from './rewards/battlepass.js';
+import { tokenLeaderboardCommand } from './rewards/tokenLeaderboard.js';
+
 export const DEFAULT_COMMANDS = [
   pingCommand,
   helpCommand,
@@ -86,7 +99,19 @@ export const DEFAULT_COMMANDS = [
   modstatsCommand,
   giveawayCommand,
   eventCommand,
-  ticketCommand
+  ticketCommand,
+  dailyCommand,
+  walletCommand,
+  streakCommand,
+  rewardsCommand,
+  missionsCommand,
+  claimCommand,
+  shopCommand,
+  buyCommand,
+  inventoryCommand,
+  achievementsCommand,
+  battlepassCommand,
+  tokenLeaderboardCommand
 ];
 
 /**

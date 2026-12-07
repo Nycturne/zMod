@@ -10,26 +10,31 @@ export function registerGuildMemberUpdateEvent(client, context) {
   client.on(Events.GuildMemberUpdate, async (oldMember, newMember) => {
     if (newMember.guild.id !== context.env.guildId || newMember.user?.bot) return;
     try {
-      const oldRoles = oldMember.roles?.cache
-        ? [...oldMember.roles.cache.keys()].sort().join(',')
-        : '';
-      const newRoles = newMember.roles?.cache
-        ? [...newMember.roles.cache.keys()].sort().join(',')
-        : '';
-      const rolesChanged = oldRoles !== newRoles;
+      const oldRoleIds = oldMember.roles?.cache
+        ? [...oldMember.roles.cache.keys()].filter((id) => id !== newMember.guild.id).sort()
+        : [];
+      const newRoleIds = newMember.roles?.cache
+        ? [...newMember.roles.cache.keys()].filter((id) => id !== newMember.guild.id).sort()
+        : [];
+      const rolesChanged = oldRoleIds.join(',') !== newRoleIds.join(',');
 
+      // Strict read-only Discord -> Firestore recording; never reverses or alters Discord roles
       const synced = await syncMember(context, newMember);
 
       if (rolesChanged && synced) {
         await recordAuditEvent(context, {
           category: 'sync',
-          action: 'member_roles_synced',
+          action: 'manual_discord_roles_recorded',
           targetId: newMember.id,
-          summary: `Synchronized Discord roles for <@${newMember.id}> -> Rank: **${synced.competitiveRank?.name || 'Unranked'}**, Clan roles: ${synced.clanRoles?.map((r) => r.name).join(', ') || 'None'}.`,
+          summary: `Recorded manual Discord role update for <@${newMember.id}> -> Rank: **${synced.competitiveRank?.name || 'Unranked'}**, Clan roles: ${synced.clanRoles?.map((r) => r.name).join(', ') || 'None'}.`,
           details: {
+            oldRoles: oldRoleIds,
+            newRoles: newRoleIds,
             discordRoles: synced.discordRoles,
             clanRoles: synced.clanRoles?.map((r) => r.key),
-            competitiveRank: synced.competitiveRank?.id
+            competitiveRank: synced.competitiveRank?.id,
+            calculatedRank: synced.calculatedRank?.id,
+            roleDiscrepancy: Boolean(synced.roleDiscrepancy)
           },
           postToChannel: false
         });

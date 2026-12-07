@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireOwnerUser } from '../../../../../../lib/auth';
 import { getDashboardServerEnv } from '../../../../../../lib/env';
-import { assignMemberRolesAsOwner } from '../../../../../../lib/owner-sync';
+import { applyExplicitWebsiteRoleChanges, assignMemberRolesAsOwner } from '../../../../../../lib/owner-sync';
 import { checkRateLimit, getClientIp, verifySameOrigin } from '../../../../../../lib/security';
 
 export const dynamic = 'force-dynamic';
@@ -38,12 +38,21 @@ export async function POST(request, { params }) {
 
   try {
     const body = await request.json();
-    const result = await assignMemberRolesAsOwner(env, {
-      actorDiscordId: auth.user.discordId,
-      targetDiscordId: discordId,
-      clanRoleKeys: body.clanRoleKeys,
-      competitiveRankId: body.competitiveRankId ?? null
-    });
+    const hasExplicitArrays = Array.isArray(body.addRoleIds) || Array.isArray(body.removeRoleIds);
+    const result = hasExplicitArrays
+      ? await applyExplicitWebsiteRoleChanges(env, {
+          actorDiscordId: auth.user.discordId,
+          targetDiscordId: discordId,
+          addRoleIds: body.addRoleIds || [],
+          removeRoleIds: body.removeRoleIds || [],
+          explicitCompetitiveRankId: body.competitiveRankId ?? null
+        })
+      : await assignMemberRolesAsOwner(env, {
+          actorDiscordId: auth.user.discordId,
+          targetDiscordId: discordId,
+          clanRoleKeys: body.clanRoleKeys,
+          competitiveRankId: body.competitiveRankId ?? null
+        });
     return NextResponse.json(result, { status: result.status });
   } catch (err) {
     console.error('[api/owner/members/roles] Error:', err.message);

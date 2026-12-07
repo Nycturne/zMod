@@ -184,3 +184,38 @@ All guild data is scoped under `guilds/{guildId}`.
     - `createdAt` (Timestamp)
     - `lastAccessedAt` (Timestamp)
     - `expiresAt` (Timestamp)
+
+---
+
+## Daily Rewards, Zenyth Tokens (ZT), Shop & Battle Pass Extensions
+
+### Additive Fields on `guilds/{guildId}/members/{discordId}`
+- `tokens` (number, default `0` — Zenyth Tokens balance, earnable currency only)
+- `lifetimeTokensEarned` (number, default `0`)
+- `lifetimeTokensSpent` (number, default `0`)
+- `streak` (number, default `0` — current consecutive daily claim streak in `Asia/Kolkata`)
+- `longestStreak` (number, default `0` — permanently preserved max daily streak)
+- `lastDailyClaimDay` (string | null, `YYYY-MM-DD` in `Asia/Kolkata`)
+- `lastDailyClaimAt` (Timestamp | null)
+- `totalDailyClaims` (number, default `0`)
+- `streakFreezes` (number, default `0` — limited streak recovery charges)
+- `milestonesUnlocked` (string[] — unlocked streak milestone IDs)
+- `seasonXp` (number, default `0` — Battle Pass Season XP separate from XP and ZT)
+- `activeSeasonId` (string | null)
+- `battlePassPremium` (boolean, default `false`)
+- `activeCosmetics` (`{ title?: string|null, frame?: string|null, badge?: string|null, profileColor?: string|null }`)
+
+### New Collections (13 Economy & Progression Collections)
+15. **`guilds/{guildId}/tokenLedger/{txId}`** — Immutable reward/spend/refund ledger with deterministic or unique `txId` preventing duplicate payouts.
+16. **`guilds/{guildId}/missions/{missionId}`** — Daily, weekly, and seasonal mission templates (`type`: `daily` | `weekly` | `seasonal`, `metric`, `target`, `tokenReward`, `xpReward`, `seasonXpReward`).
+17. **`guilds/{guildId}/missionProgress/{discordId__missionId__periodKey}`** — Per-member per-period progress tracking, expiry timestamps, and one-time claim state.
+18. **`guilds/{guildId}/achievements/{achievementId}`** — Achievement catalog (milestones, matches, wins, events, economy).
+19. **`guilds/{guildId}/achievementUnlocks/{discordId__achievementId}`** — Permanent one-time achievement unlock records.
+20. **`guilds/{guildId}/shopItems/{itemId}`** — Earnable Token Shop (`storeType: "token"`) and compliance-gated Premium Cosmetic Shop (`storeType: "premium"`). Never sells ELO, wins, ranks, moderator powers, or competitive advantages.
+21. **`guilds/{guildId}/inventory/{entryId}`** — Owned permanent and timed cosmetics (`role`, `title`, `badge`, `frame`, `color`, `event_ticket`, `streak_freeze`), equip state, and expiration timestamps.
+22. **`guilds/{guildId}/shopPurchases/{purchaseId}`** — Purchase receipts and owner-issued refund records.
+23. **`guilds/{guildId}/seasons/{seasonId}`** — Seasonal Battle Pass configuration with 30 levels (`freeReward` + `premiumReward`).
+24. **`guilds/{guildId}/battlePassProgress/{seasonId__discordId}`** — Per-member per-season Season XP, level, premium unlock flag, and claimed level arrays.
+25. **`guilds/{guildId}/paymentOrders/{orderId}`** — Server-verified premium cosmetic/Battle Pass orders (gated by `PREMIUM_PAYMENTS_ENABLED`).
+26. **`guilds/{guildId}/paymentWebhooks/{eventId}`** — Idempotency ledger of verified HMAC-SHA256 webhook deliveries.
+27. **`guilds/{guildId}/monetizationMetrics/{periodKey}`** — Aggregate monetization metrics (orders, gross cents, refunds, chargebacks).

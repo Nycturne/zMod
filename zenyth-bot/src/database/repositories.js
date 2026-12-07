@@ -20,14 +20,15 @@ export async function getGuildConfig(store, section) {
  * Read all three config sections ('general', 'xp', 'automod') in parallel.
  */
 export async function getAllGuildConfigs(store) {
-  const [general, xp, automod, features, website] = await Promise.all([
+  const [general, xp, automod, features, website, rewards] = await Promise.all([
     getGuildConfig(store, 'general'),
     getGuildConfig(store, 'xp'),
     getGuildConfig(store, 'automod'),
     getGuildConfig(store, 'features'),
-    getGuildConfig(store, 'website')
+    getGuildConfig(store, 'website'),
+    getGuildConfig(store, 'rewards')
   ]);
-  return { general, xp, automod, features, website };
+  return { general, xp, automod, features, website, rewards };
 }
 
 /**

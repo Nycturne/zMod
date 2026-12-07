@@ -8,6 +8,9 @@ export default function DashboardNav({ isOwner = false }) {
 
   const navItems = [
     { href: '/dashboard', label: 'Overview' },
+    { href: '/rewards', label: 'Rewards' },
+    { href: '/shop', label: 'Shop' },
+    { href: '/battlepass', label: 'Battle Pass' },
     { href: '/leaderboard', label: 'Leaderboard' },
     { href: '/roster', label: 'Roster' },
     { href: '/matches', label: 'Matches' },

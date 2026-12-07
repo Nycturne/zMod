@@ -65,7 +65,20 @@ export function getGuildStore(guildId, firestore = getDb()) {
     logs: firestore.collection(paths.logs),
     suggestions: firestore.collection(paths.suggestions),
     polls: firestore.collection(paths.polls),
-    sessions: firestore.collection(paths.sessions)
+    sessions: firestore.collection(paths.sessions),
+    tokenLedger: firestore.collection(paths.tokenLedger),
+    missions: firestore.collection(paths.missions),
+    missionProgress: firestore.collection(paths.missionProgress),
+    achievements: firestore.collection(paths.achievements),
+    achievementUnlocks: firestore.collection(paths.achievementUnlocks),
+    shopItems: firestore.collection(paths.shopItems),
+    inventory: firestore.collection(paths.inventory),
+    shopPurchases: firestore.collection(paths.shopPurchases),
+    seasons: firestore.collection(paths.seasons),
+    battlePassProgress: firestore.collection(paths.battlePassProgress),
+    paymentOrders: firestore.collection(paths.paymentOrders),
+    paymentWebhooks: firestore.collection(paths.paymentWebhooks),
+    monetizationMetrics: firestore.collection(paths.monetizationMetrics)
   };
 }
 

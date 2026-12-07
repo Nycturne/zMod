@@ -68,6 +68,19 @@ export function getGuildRefs(guildId = process.env.DISCORD_GUILD_ID?.trim(), env
     activity: db.collection(`${root}/activity`),
     config: db.collection(`${root}/config`),
     sessions: db.collection(`${root}/sessions`),
-    logs: db.collection(`${root}/logs`)
+    logs: db.collection(`${root}/logs`),
+    tokenLedger: db.collection(`${root}/tokenLedger`),
+    missions: db.collection(`${root}/missions`),
+    missionProgress: db.collection(`${root}/missionProgress`),
+    achievements: db.collection(`${root}/achievements`),
+    achievementUnlocks: db.collection(`${root}/achievementUnlocks`),
+    shopItems: db.collection(`${root}/shopItems`),
+    inventory: db.collection(`${root}/inventory`),
+    shopPurchases: db.collection(`${root}/shopPurchases`),
+    seasons: db.collection(`${root}/seasons`),
+    battlePassProgress: db.collection(`${root}/battlePassProgress`),
+    paymentOrders: db.collection(`${root}/paymentOrders`),
+    paymentWebhooks: db.collection(`${root}/paymentWebhooks`),
+    monetizationMetrics: db.collection(`${root}/monetizationMetrics`)
   };
 }

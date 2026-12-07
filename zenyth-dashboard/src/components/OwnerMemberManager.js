@@ -39,6 +39,7 @@ export default function OwnerMemberManager() {
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
   const [drafts, setDrafts] = useState({});
+  const [roleAddPick, setRoleAddPick] = useState({});
 
   async function loadAll() {
     setLoading(true);
@@ -104,6 +105,30 @@ export default function OwnerMemberManager() {
     }));
   }
 
+  async function saveExplicitRoles(discordId, { addRoleIds = [], removeRoleIds = [] }) {
+    setSavingId(discordId);
+    setFeedback('');
+    setError('');
+    try {
+      const res = await fetch(`/api/owner/members/${discordId}/roles`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ addRoleIds, removeRoleIds })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Discord role update failed.');
+      setMembers((prev) => prev.map((m) => (m.discordId === discordId ? data.member : m)));
+      setFeedback(
+        `Applied explicit Discord role change for ${data.member.username} (Audit: ${data.auditLogId || 'recorded'}).`
+      );
+    } catch (err) {
+      setError(err.message);
+      await loadAll();
+    } finally {
+      setSavingId(null);
+    }
+  }
+
   async function saveMemberRoles(discordId) {
     const draft = drafts[discordId];
     if (!draft) return;
@@ -120,9 +145,9 @@ export default function OwnerMemberManager() {
         })
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed syncing member roles.');
+      if (!res.ok) throw new Error(data.error || 'Failed updating member roles.');
       setMembers((prev) => prev.map((m) => (m.discordId === discordId ? data.member : m)));
-      setFeedback(`Synchronized roles for ${data.member.username}.`);
+      setFeedback(`Updated selected roles for ${data.member.username}.`);
     } catch (err) {
       setError(err.message);
       await loadAll();
@@ -348,7 +373,9 @@ export default function OwnerMemberManager() {
                           (@{m.username} · {m.discordId})
                         </span>
                         <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
-                          Rank: <strong>{m.competitiveRank?.name || m.clanRankName}</strong> · ELO: {m.elo} · XP: {m.xp} · Pts: {m.points} · {m.wins}W/{m.losses}L/{m.draws}D · Synced: {formatDateTime(m.roleSyncedAt)}
+                          Assigned Rank: <strong>{m.competitiveRank?.name || m.clanRankName}</strong>
+                          {m.calculatedRank?.name ? ` · Calculated: ${m.calculatedRank.name}` : ''}
+                          {m.roleDiscrepancy ? ' (Manual Override Active)' : ''} · ELO: {m.elo} · XP: {m.xp} · Pts: {m.points} · {m.wins}W/{m.losses}L/{m.draws}D · Updated: {formatDateTime(m.roleSyncedAt)}
                         </div>
                       </div>
                     </div>
@@ -434,10 +461,58 @@ export default function OwnerMemberManager() {
                     </select>
                   </div>
 
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12, alignItems: 'center' }}>
+                    <select
+                      className="select"
+                      style={{ padding: '6px 10px', fontSize: 12 }}
+                      value={roleAddPick[m.discordId] || ''}
+                      onChange={(e) => setRoleAddPick({ ...roleAddPick, [m.discordId]: e.target.value })}
+                    >
+                      <option value="">Select Discord role to explicitly add…</option>
+                      {guildRoles
+                        .filter((gr) => !gr.managed && gr.name !== '@everyone' && !(m.discordRoles || []).includes(gr.id))
+                        .map((gr) => (
+                          <option key={gr.id} value={gr.id}>{gr.name}</option>
+                        ))}
+                    </select>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={savingId === m.discordId || !roleAddPick[m.discordId]}
+                      onClick={() => saveExplicitRoles(m.discordId, { addRoleIds: [roleAddPick[m.discordId]] })}
+                    >
+                      Add Selected Role
+                    </button>
+                  </div>
+
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
                     {(m.roles || []).map((r) => (
-                      <span key={r.id} className="pill" style={{ fontSize: 10, textTransform: 'none', letterSpacing: 0 }}>
+                      <span
+                        key={r.id}
+                        className="pill"
+                        style={{ fontSize: 10, textTransform: 'none', letterSpacing: 0, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                      >
                         {r.name}
+                        <button
+                          type="button"
+                          title={`Remove ${r.name} in Discord`}
+                          disabled={savingId === m.discordId}
+                          onClick={() => {
+                            if (window.confirm(`Remove Discord role "${r.name}" from ${m.username}?`)) {
+                              saveExplicitRoles(m.discordId, { removeRoleIds: [r.id] });
+                            }
+                          }}
+                          style={{
+                            background: 'transparent',
+                            border: 'none',
+                            color: '#f87171',
+                            cursor: 'pointer',
+                            padding: 0,
+                            fontWeight: 700
+                          }}
+                        >
+                          ×
+                        </button>
                       </span>
                     ))}
                   </div>

@@ -42,11 +42,13 @@ export function buildMemberSyncPayload(
   const elo = existingData?.elo ?? startingElo;
   const xp = existingData?.xp ?? 0;
 
-  const discordRoleEntries = member.roles?.cache
+  const hasLiveRolesCache = Boolean(member.roles?.cache);
+  const discordRoleEntries = hasLiveRolesCache
     ? [...member.roles.cache.values()].filter((role) => role.id !== member.guild?.id)
     : [];
 
-  const discordRoles = discordRoleEntries.length > 0
+  // Preserve empty arrays when moderators removed a member's last Discord role
+  const discordRoles = hasLiveRolesCache
     ? discordRoleEntries.map((role) => role.id)
     : Array.isArray(existingData?.discordRoles)
       ? existingData.discordRoles
@@ -67,6 +69,11 @@ export function buildMemberSyncPayload(
     xp
   });
 
+  const calculatedTier = resolveRankTier(tiers, elo, xp);
+  const roleDiscrepancy = Boolean(
+    matched.competitiveRank.source === 'discord_role' && calculatedTier.id !== matched.competitiveRank.id
+  );
+
   const avatarUrl = typeof member.user?.displayAvatarURL === 'function'
     ? member.user.displayAvatarURL({ extension: 'png', size: 128 })
     : null;
@@ -81,6 +88,12 @@ export function buildMemberSyncPayload(
     roles: matched.discordRoles,
     clanRoles: matched.clanRoles,
     competitiveRank: matched.competitiveRank,
+    calculatedRank: {
+      id: calculatedTier.id,
+      name: calculatedTier.name,
+      order: calculatedTier.order ?? 0
+    },
+    roleDiscrepancy,
     adminPermissions: Array.isArray(existingData?.adminPermissions) ? existingData.adminPermissions : [],
     isMember: true,
     elo,
@@ -181,11 +194,49 @@ export async function syncMember(context, member) {
 }
 
 /**
- * Synchronize the member's competitive Discord rank role (when configured) without
- * touching unrelated Discord roles or administrative/community roles.
- * Logs failures and records retry metadata on error.
+ * Compute calculated rank fields for ELO/XP changes without overwriting manual Discord
+ * rank assignments or modifying Discord roles.
  */
-export async function syncMemberRankRole(context, guild, userId, preloaded = {}) {
+export function buildRankProgressionFields(memberData, elo, xp, rankTiers = []) {
+  const tier = resolveRankTier(rankTiers, elo, xp);
+  const manualAssigned =
+    memberData?.competitiveRank?.source === 'discord_role' ||
+    memberData?.competitiveRank?.source === 'owner_dashboard';
+
+  const calculatedRank = {
+    id: tier.id,
+    name: tier.name,
+    order: tier.order ?? 0
+  };
+
+  if (manualAssigned && memberData?.competitiveRank?.id) {
+    return {
+      calculatedTier: tier,
+      fields: {
+        calculatedRank,
+        roleDiscrepancy: memberData.competitiveRank.id !== tier.id
+      }
+    };
+  }
+
+  return {
+    calculatedTier: tier,
+    fields: {
+      calculatedRank,
+      roleDiscrepancy: false,
+      clanRankId: tier.id,
+      clanRankName: tier.name,
+      clanRankOrder: tier.order ?? 0
+    }
+  };
+}
+
+/**
+ * Automatic Discord role synchronization is DISABLED by Zenyth policy.
+ * Evaluates calculated competitive rank and discrepancy metadata in Firestore ONLY;
+ * never adds, removes, or replaces any Discord role.
+ */
+export async function syncMemberRankRole(context, _guild, userId, preloaded = {}) {
   const { store, configManager } = context;
   const memberRef = store.members.doc(userId);
   let data = preloaded.memberData ?? null;
@@ -199,181 +250,34 @@ export async function syncMemberRankRole(context, guild, userId, preloaded = {})
     return null;
   }
 
-  // Respect short lock window after an owner dashboard assignment to prevent ping-pong loops
-  if (data.roleSyncLockUntil && Date.now() < Number(data.roleSyncLockUntil)) {
-    return data.competitiveRank ?? null;
-  }
+  const { rankTiers } = await configManager.getState();
+  const { calculatedTier, fields } = buildRankProgressionFields(
+    data,
+    data.elo ?? 1000,
+    data.xp ?? 0,
+    rankTiers
+  );
 
-  const { rankTiers, roleMappings } = await configManager.getState();
-  const tier = resolveRankTier(rankTiers, data.elo ?? 1000, data.xp ?? 0);
+  await memberRef.update({
+    ...fields,
+    updatedAt: Field.serverTimestamp()
+  }).catch(() => {});
 
-  // Also check competitive role mappings if rankTier does not carry a roleId
-  const mappedCompetitive = (roleMappings?.competitiveRanks ?? []).find((r) => r.id === tier.id);
-  const targetRoleId = tier.roleId ?? mappedCompetitive?.roleId ?? null;
-
-  if (
-    data.clanRankId !== tier.id ||
-    data.clanRankName !== tier.name ||
-    (data.clanRankOrder ?? 0) !== (tier.order ?? 0)
-  ) {
-    await memberRef.update({
-      clanRankId: tier.id,
-      clanRankName: tier.name,
-      clanRankOrder: tier.order ?? 0,
-      competitiveRank: {
-        id: tier.id,
-        name: tier.name,
-        order: tier.order ?? 0,
-        roleId: targetRoleId,
-        source: 'elo_xp'
-      },
-      roleSyncedAt: Field.serverTimestamp(),
-      updatedAt: Field.serverTimestamp()
-    });
-  }
-
-  const configuredRoleIds = [
-    ...new Set(
-      [
-        ...rankTiers.map((t) => t.roleId),
-        ...(roleMappings?.competitiveRanks ?? []).map((r) => r.roleId)
-      ].filter(Boolean)
-    )
-  ];
-  if (configuredRoleIds.length === 0) {
-    return tier;
-  }
-
-  const permCheck = checkBotPermissions(guild, [PermissionFlagsBits.ManageRoles]);
-  if (!permCheck.ok) {
-    if (targetRoleId) {
-      await markRoleSyncFailed(context, userId, 'Bot lacks ManageRoles permission');
-    }
-    return tier;
-  }
-
-  const discordMember = preloaded.discordMember ?? (await guild.members.fetch(userId).catch(() => null));
-  if (!discordMember) return tier;
-
-  const botHighestPos = guild.members.me?.roles?.highest?.position ?? 0;
-
-  const rolesToRemove = configuredRoleIds.filter((roleId) => {
-    if (roleId === targetRoleId || !discordMember.roles.cache.has(roleId)) return false;
-    const role = guild.roles.cache.get(roleId);
-    return role && !role.managed && role.position < botHighestPos;
-  });
-
-  try {
-    if (rolesToRemove.length > 0) {
-      await discordMember.roles.remove(rolesToRemove, 'Zenyth competitive rank synchronization');
-    }
-
-    if (targetRoleId && !discordMember.roles.cache.has(targetRoleId)) {
-      const targetRole = guild.roles.cache.get(targetRoleId);
-      if (!targetRole || targetRole.managed || targetRole.position >= botHighestPos) {
-        throw new Error(`Target rank role ${targetRoleId} is missing or above bot role hierarchy.`);
-      }
-      await discordMember.roles.add(targetRoleId, `Zenyth rank tier: ${tier.name}`);
-    }
-
-    await memberRef.update({
-      roleSyncedAt: Field.serverTimestamp(),
-      roleSyncStatus: {
-        status: 'synced',
-        error: null,
-        retryCount: 0,
-        lastAttemptAt: Field.serverTimestamp()
-      }
-    });
-  } catch (err) {
-    await markRoleSyncFailed(context, userId, err.message);
-  }
-
-  return tier;
-}
-
-async function markRoleSyncFailed(context, userId, errorMessage) {
-  const ref = context.store.members.doc(userId);
-  const snap = await ref.get().catch(() => null);
-  const prevRetry = snap?.exists ? Number(snap.get('roleSyncStatus')?.retryCount ?? 0) : 0;
-
-  if (typeof ref.set === 'function') {
-    await ref.set(
-      {
-        roleSyncStatus: {
-          status: 'failed',
-          error: String(errorMessage).slice(0, 300),
-          retryCount: prevRetry + 1,
-          lastAttemptAt: Field.serverTimestamp()
-        },
-        updatedAt: Field.serverTimestamp()
-      },
-      { merge: true }
-    ).catch(() => {});
-  }
-
-  if (context.store?.logs) {
-    await recordAuditEvent(context, {
-      category: 'sync',
-      action: 'role_sync_failed',
-      targetId: userId,
-      summary: `Role synchronization failed for <@${userId}>: ${errorMessage}`,
-      details: { error: errorMessage, retryCount: prevRetry + 1 },
-      postToChannel: false
-    });
-  }
+  return calculatedTier;
 }
 
 /**
- * Retry any failed Discord role synchronizations up to 5 attempts.
+ * Automatic scheduled role synchronization is DISABLED by Zenyth policy.
  */
-export async function retryPendingRoleSyncs(context, guild) {
-  if (!guild) return 0;
-  const snap = await context.store.members
-    .where('isMember', '==', true)
-    .limit(100)
-    .get();
-
-  let retried = 0;
-  for (const doc of snap.docs) {
-    const status = doc.get('roleSyncStatus');
-    if (status?.status === 'failed' && (status.retryCount ?? 0) < 5) {
-      const member = await guild.members.fetch(doc.id).catch(() => null);
-      if (member) {
-        await syncMember(context, member).catch(() => {});
-        retried += 1;
-      }
-    }
-  }
-  return retried;
+export async function retryPendingRoleSyncs(_context, _guild) {
+  return 0;
 }
 
 /**
- * Assign the configured auto-member role to a newly joined member if safe and permitted.
+ * Automatic join-role assignment is DISABLED by Zenyth policy.
  */
-export async function assignAutoMemberRole(context, member) {
-  if (!member || member.user?.bot) return false;
-  const { configManager } = context;
-  const { general } = await configManager.getState();
-  const roleId = general.autoMemberRoleId;
-  if (!roleId || member.roles.cache.has(roleId)) return false;
-
-  const permCheck = checkBotPermissions(member.guild, [PermissionFlagsBits.ManageRoles]);
-  if (!permCheck.ok) return false;
-
-  const role = member.guild.roles.cache.get(roleId);
-  const botHighestPos = member.guild.members.me?.roles?.highest?.position ?? 0;
-  if (!role || role.managed || role.position >= botHighestPos) {
-    return false;
-  }
-
-  try {
-    await member.roles.add(roleId, 'Zenyth automatic member role on join');
-    return true;
-  } catch (err) {
-    console.warn(`[memberSync] Failed assigning auto-member role to ${member.id}:`, err.message);
-    return false;
-  }
+export async function assignAutoMemberRole(_context, _member) {
+  return false;
 }
 
 /**

@@ -16,10 +16,15 @@ export const rankCommand = {
     const currentIdx = sortedTiers.findIndex((t) => t.id === tier.id);
     const nextTier = currentIdx >= 0 && currentIdx + 1 < sortedTiers.length ? sortedTiers[currentIdx + 1] : null;
 
-    const embed = buildZenythEmbed(`${user.username} · ${tier.name}`)
+    const discordRankName = memberData.competitiveRank?.source === 'discord_role' || memberData.competitiveRank?.source === 'owner_dashboard'
+      ? memberData.competitiveRank.name
+      : 'None assigned';
+
+    const embed = buildZenythEmbed(`${user.username} · ${memberData.clanRankName || tier.name}`)
       .setThumbnail(user.displayAvatarURL({ size: 128 }))
       .addFields(
-        { name: 'Competitive Rank', value: tier.name, inline: true },
+        { name: 'Assigned Rank', value: discordRankName, inline: true },
+        { name: 'Calculated Tier', value: tier.name, inline: true },
         { name: 'Leaderboard Rank', value: eloRankPos ? `#${eloRankPos}` : 'Inactive', inline: true },
         { name: 'Level', value: String(level), inline: true },
         { name: 'ELO', value: String(memberData.elo ?? 1000), inline: true },

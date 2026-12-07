@@ -1,6 +1,7 @@
 import { Events } from 'discord.js';
 import { ensureGuildBaseline } from '../database/firebase.js';
 import { syncAllGuildMembers } from '../services/memberSyncService.js';
+import { initializeEconomyOnStartup } from '../services/rewardsCoordinator.js';
 
 export function registerReadyEvent(client, context) {
   client.once(Events.ClientReady, async (readyClient) => {
@@ -15,6 +16,10 @@ export function registerReadyEvent(client, context) {
         envGeneral: context.env.bootstrapGeneral
       });
       context.configManager.invalidate();
+
+      await initializeEconomyOnStartup(context).catch((err) => {
+        console.error('[ready] Economy baseline init warning:', err.message);
+      });
 
       const summary = await syncAllGuildMembers(context, guild);
       console.log(

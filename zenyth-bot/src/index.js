@@ -8,6 +8,7 @@ import { registerAllEvents } from './events/registerEvents.js';
 import { routeComponentInteraction } from './events/componentRouter.js';
 import { createAutomodHandler } from './services/automodService.js';
 import { startTaskScheduler } from './schedulers/taskScheduler.js';
+import { attachEconomyHooks } from './services/rewardsCoordinator.js';
 
 export async function startBot(overrides = {}) {
   const env = overrides.env ?? loadBotEnv();
@@ -29,6 +30,8 @@ export async function startBot(overrides = {}) {
     handleAutomod: overrides.handleAutomod ?? createAutomodHandler(),
     scheduler: null
   };
+
+  attachEconomyHooks(context);
 
   if (!overrides.disableScheduler) {
     context.scheduler = startTaskScheduler(context);

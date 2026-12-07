@@ -20,6 +20,22 @@ export const COLLECTIONS = Object.freeze({
   SESSIONS: 'sessions'
 });
 
+export const REWARD_COLLECTIONS = Object.freeze({
+  TOKEN_LEDGER: 'tokenLedger',
+  MISSIONS: 'missions',
+  MISSION_PROGRESS: 'missionProgress',
+  ACHIEVEMENTS: 'achievements',
+  ACHIEVEMENT_UNLOCKS: 'achievementUnlocks',
+  SHOP_ITEMS: 'shopItems',
+  INVENTORY: 'inventory',
+  SHOP_PURCHASES: 'shopPurchases',
+  SEASONS: 'seasons',
+  BATTLE_PASS_PROGRESS: 'battlePassProgress',
+  PAYMENT_ORDERS: 'paymentOrders',
+  PAYMENT_WEBHOOKS: 'paymentWebhooks',
+  MONETIZATION_METRICS: 'monetizationMetrics'
+});
+
 export const GUILD_SUBCOLLECTIONS = Object.freeze([
   COLLECTIONS.MEMBERS,
   COLLECTIONS.MATCHES,
@@ -68,7 +84,20 @@ export function guildPaths(guildId) {
     logs: `${root}/${COLLECTIONS.LOGS}`,
     suggestions: `${root}/${COLLECTIONS.SUGGESTIONS}`,
     polls: `${root}/${COLLECTIONS.POLLS}`,
-    sessions: `${root}/${COLLECTIONS.SESSIONS}`
+    sessions: `${root}/${COLLECTIONS.SESSIONS}`,
+    tokenLedger: `${root}/${REWARD_COLLECTIONS.TOKEN_LEDGER}`,
+    missions: `${root}/${REWARD_COLLECTIONS.MISSIONS}`,
+    missionProgress: `${root}/${REWARD_COLLECTIONS.MISSION_PROGRESS}`,
+    achievements: `${root}/${REWARD_COLLECTIONS.ACHIEVEMENTS}`,
+    achievementUnlocks: `${root}/${REWARD_COLLECTIONS.ACHIEVEMENT_UNLOCKS}`,
+    shopItems: `${root}/${REWARD_COLLECTIONS.SHOP_ITEMS}`,
+    inventory: `${root}/${REWARD_COLLECTIONS.INVENTORY}`,
+    shopPurchases: `${root}/${REWARD_COLLECTIONS.SHOP_PURCHASES}`,
+    seasons: `${root}/${REWARD_COLLECTIONS.SEASONS}`,
+    battlePassProgress: `${root}/${REWARD_COLLECTIONS.BATTLE_PASS_PROGRESS}`,
+    paymentOrders: `${root}/${REWARD_COLLECTIONS.PAYMENT_ORDERS}`,
+    paymentWebhooks: `${root}/${REWARD_COLLECTIONS.PAYMENT_WEBHOOKS}`,
+    monetizationMetrics: `${root}/${REWARD_COLLECTIONS.MONETIZATION_METRICS}`
   };
 }
 
@@ -135,7 +164,27 @@ export const DEFAULT_CONFIG = Object.freeze({
     eventsEnabled: true,
     ticketsEnabled: true,
     pollsEnabled: true,
-    suggestionsEnabled: true
+    suggestionsEnabled: true,
+    rewardsEnabled: true,
+    shopEnabled: true,
+    battlePassEnabled: true,
+    premiumShopEnabled: false
+  },
+  rewards: {
+    timezone: 'Asia/Kolkata',
+    messageTokenReward: 2,
+    messageTokenCooldownSeconds: 300,
+    messageTokenDailyCap: 20,
+    dailyTokenCap: 500,
+    matchPlayedTokens: 10,
+    matchVictoryBonusTokens: 15,
+    eventAttendanceTokens: 25,
+    matchSeasonXp: 25,
+    matchWinSeasonXpBonus: 15,
+    eventSeasonXp: 40,
+    dailyClaimSeasonXp: 20,
+    streakFreezeMaxHeld: 2,
+    streakFreezeMonthlyLimit: 2
   },
   website: {
     brandTitle: 'ZENYTH',

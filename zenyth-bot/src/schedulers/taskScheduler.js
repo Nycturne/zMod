@@ -2,7 +2,7 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { Field } from '../database/firebase.js';
 import { finalizeGiveaway } from '../services/giveawayService.js';
 import { buildPollButtons, buildPollEmbed } from '../services/communityService.js';
-import { retryPendingRoleSyncs } from '../services/memberSyncService.js';
+import { expireTimedInventoryItems } from '../services/shopService.js';
 
 /**
  * Execute one recovery & maintenance sweep for giveaways, event reminders,
@@ -101,12 +101,9 @@ export async function runScheduledSweep(context) {
     await batch.commit().catch(() => {});
   }
 
-  // 5. Retry any failed Discord role synchronizations
-  if (client?.guilds?.cache) {
-    const guild = client.guilds.cache.get(context.env?.guildId);
-    if (guild) {
-      await retryPendingRoleSyncs(context, guild).catch(() => {});
-    }
+  // 5. Expire timed shop cosmetics cleanly (without modifying Discord roles)
+  if (store.inventory) {
+    await expireTimedInventoryItems(context, nowMs).catch(() => {});
   }
 }
 

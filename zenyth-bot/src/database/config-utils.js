@@ -1,6 +1,6 @@
 import { DEFAULT_CONFIG } from './schema.js';
 
-export const ALLOWED_CONFIG_SECTIONS = new Set(['general', 'xp', 'automod', 'features', 'website']);
+export const ALLOWED_CONFIG_SECTIONS = new Set(['general', 'xp', 'automod', 'features', 'website', 'rewards']);
 
 /**
  * Merge a Firestore config section with defaults so callers always receive complete settings.

@@ -456,16 +456,17 @@ test('polls, suggestions, and scheduled restart recovery work end-to-end', async
   assert.equal((await store.sessions.doc('old_sess').get()).exists, false);
 });
 
-test('buildCommandRegistry includes all 42 required slash commands', () => {
+test('buildCommandRegistry includes all 54 required slash commands (42 core + 12 rewards)', () => {
   const names = getCommandPayloads(buildCommandRegistry()).map((c) => c.name);
   const expectedAll = [
     'ping', 'help', 'botinfo', 'serverinfo', 'userinfo', 'avatar', 'roleinfo', 'channelinfo', 'poll', 'suggest', 'announce',
     'rank', 'profile', 'leaderboard', 'stats', 'elo', 'xp', 'match-result', 'match-history', 'compare', 'rank-list', 'clan-info', 'roster', 'top-wins',
     'ban', 'unban', 'kick', 'timeout', 'untimeout', 'warn', 'warnings', 'clear', 'purge', 'slowmode', 'lock', 'unlock', 'nick', 'role', 'modstats',
-    'giveaway', 'event', 'ticket'
+    'giveaway', 'event', 'ticket',
+    'daily', 'wallet', 'streak', 'rewards', 'missions', 'claim', 'shop', 'buy', 'inventory', 'achievements', 'battlepass', 'token-leaderboard'
   ];
   for (const name of expectedAll) {
     assert.equal(names.includes(name), true, `Missing slash command: /${name}`);
   }
-  assert.equal(names.length, 42);
+  assert.equal(names.length, 54);
 });

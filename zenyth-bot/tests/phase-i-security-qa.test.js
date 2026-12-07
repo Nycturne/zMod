@@ -11,7 +11,7 @@ import { warningsCommand } from '../src/commands/moderation/warnings.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const srcRoot = path.resolve(__dirname, '..', 'src');
 
-test('syncMemberRankRole promotes/demotes configured Discord roles and respects hierarchy', async () => {
+test('syncMemberRankRole evaluates calculated rank without mutating Discord roles', async () => {
   const addedRoles = [];
   const removedRoles = [];
   const updatedDocs = [];
@@ -100,9 +100,9 @@ test('syncMemberRankRole promotes/demotes configured Discord roles and respects 
 
   const tier = await syncMemberRankRole(context, guild, '111111111111111111');
   assert.equal(tier.id, 'tier_2');
-  assert.deepEqual(removedRoles, ['role_tier1']);
-  assert.deepEqual(addedRoles, ['role_tier2']);
-  assert.equal(updatedDocs[0].clanRankId, 'tier_2');
+  assert.deepEqual(removedRoles, []);
+  assert.deepEqual(addedRoles, []);
+  assert.equal(updatedDocs[0].calculatedRank.id, 'tier_2');
 });
 
 test('/warnings handles null and valid createdAt timestamps without crashing', async () => {

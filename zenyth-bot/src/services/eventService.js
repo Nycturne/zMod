@@ -3,6 +3,7 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { Field } from '../database/firebase.js';
 import { awardMemberXp } from './xpService.js';
 import { recordAuditEvent } from './auditLogService.js';
+import { handleConfirmedEventRewards } from './rewardsCoordinator.js';
 
 export function buildEventEmbed(eventData) {
   const startsMs = eventData.startsAt?.toMillis?.() ?? new Date(eventData.startsAt).getTime();
@@ -195,6 +196,7 @@ export async function endClanEvent(context, eventId, actorId, guild) {
       throw new Error(`Event is already ${data.status}.`);
     }
 
+    const hadLiveCheckin = data.status === 'live' || (Array.isArray(data.attendees) && data.attendees.length > 0);
     const attendees = [...new Set([...(data.attendees ?? []), ...(data.registrations ?? [])])];
     tx.update(ref, {
       status: 'completed',
@@ -202,7 +204,7 @@ export async function endClanEvent(context, eventId, actorId, guild) {
       completedAt: Field.serverTimestamp(),
       updatedAt: Field.serverTimestamp()
     });
-    return { ...data, status: 'completed', attendees };
+    return { ...data, status: 'completed', attendees, wasLive: hadLiveCheckin };
   });
 
   // Award XP per participant outside the single status transaction so >500 participants work reliably
@@ -244,6 +246,14 @@ export async function endClanEvent(context, eventId, actorId, guild) {
     actorId,
     summary: `Event **${completed.title}** (\`${eventId}\`) ended; ${awardedCount} member(s) awarded ${xpReward} XP.`
   });
+
+  if (completed.wasLive) {
+    await handleConfirmedEventRewards(context, {
+      eventId,
+      attendees: completed.attendees,
+      wasLive: completed.wasLive
+    }).catch(() => {});
+  }
 
   return { completed, awardedCount, xpReward };
 }

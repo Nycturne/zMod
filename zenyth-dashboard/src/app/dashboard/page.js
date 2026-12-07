@@ -106,6 +106,15 @@ export default function DashboardPage() {
                   {cr.name}
                 </span>
               ))}
+              {user.activeCosmetics?.title ? (
+                <span className="pill">Title: {user.activeCosmetics.title}</span>
+              ) : null}
+              {user.activeCosmetics?.badge ? (
+                <span className="pill">Badge: {user.activeCosmetics.badge}</span>
+              ) : null}
+              {user.activeCosmetics?.frame ? (
+                <span className="pill">Frame: {user.activeCosmetics.frame}</span>
+              ) : null}
             </div>
           </div>
         </div>
@@ -150,11 +159,33 @@ export default function DashboardPage() {
         <StatCard label="Total XP" value={user.xp ?? 0} />
         <StatCard label="Clan Points" value={user.points ?? 0} />
         <StatCard
+          label="Zenyth Tokens (ZT)"
+          value={`${user.tokens ?? 0} ZT`}
+          subtext={`Streak: ${user.streak ?? 0}d (Best ${user.longestStreak ?? 0}d)`}
+        />
+        <StatCard label="Season XP" value={`${user.seasonXp ?? 0} SXP`} subtext="Battle Pass Progression" />
+        <StatCard
           label="Match Record"
           value={`${user.wins ?? 0}W / ${user.losses ?? 0}L / ${user.draws ?? 0}D`}
           subtext={`${user.matchesPlayed ?? 0} total matches`}
         />
         <StatCard label="Win Rate" value={`${user.winRate ?? 0}%`} />
+      </section>
+
+      <section className="card" style={{ marginTop: 16 }}>
+        <div className="controls-bar">
+          <div>
+            <strong>Daily Rewards, Missions & Shop</strong>
+            <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>
+              Claim your Asia/Kolkata daily bonus, unlock cosmetics, and advance your Battle Pass.
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <Link href="/rewards" className="btn btn-sm">Open Rewards</Link>
+            <Link href="/shop" className="btn btn-secondary btn-sm">Token Shop</Link>
+            <Link href="/battlepass" className="btn btn-secondary btn-sm">Battle Pass</Link>
+          </div>
+        </div>
       </section>
 
       <section className="card" style={{ marginTop: 16 }}>

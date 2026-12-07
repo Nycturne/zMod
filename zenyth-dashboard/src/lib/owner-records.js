@@ -246,21 +246,33 @@ export async function updateMemberProfileAndStatsAsOwner(env, {
       : (Array.isArray(prev.adminPermissions) ? prev.adminPermissions : []);
 
     let nextRankUpdate = {};
-    if (prev.competitiveRank?.source !== 'discord_role' && tiers.length > 0) {
+    if (tiers.length > 0) {
       const qualified = pickHighestQualifiedTier(tiers, nextElo, nextXp);
       if (qualified) {
-        nextRankUpdate = {
-          clanRankId: qualified.id,
-          clanRankName: qualified.name,
-          clanRankOrder: qualified.order ?? 0,
-          competitiveRank: {
-            id: qualified.id,
-            name: qualified.name,
-            order: qualified.order ?? 0,
-            roleId: qualified.roleId ?? null,
-            source: 'elo_xp'
-          }
-        };
+        const manualAssigned =
+          prev.competitiveRank?.source === 'discord_role' ||
+          prev.competitiveRank?.source === 'owner_dashboard';
+        if (manualAssigned && prev.competitiveRank?.id) {
+          nextRankUpdate = {
+            calculatedRank: { id: qualified.id, name: qualified.name, order: qualified.order ?? 0 },
+            roleDiscrepancy: prev.competitiveRank.id !== qualified.id
+          };
+        } else {
+          nextRankUpdate = {
+            calculatedRank: { id: qualified.id, name: qualified.name, order: qualified.order ?? 0 },
+            roleDiscrepancy: false,
+            clanRankId: qualified.id,
+            clanRankName: qualified.name,
+            clanRankOrder: qualified.order ?? 0,
+            competitiveRank: {
+              id: qualified.id,
+              name: qualified.name,
+              order: qualified.order ?? 0,
+              roleId: qualified.roleId ?? null,
+              source: 'elo_xp'
+            }
+          };
+        }
       }
     }
 

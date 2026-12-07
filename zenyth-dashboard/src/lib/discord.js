@@ -91,7 +91,9 @@ export async function fetchGuildRolesMap(env) {
         id: role.id,
         name: role.name,
         color: role.color ? `#${role.color.toString(16).padStart(6, '0')}` : null,
-        position: role.position ?? 0
+        position: role.position ?? 0,
+        managed: Boolean(role.managed),
+        permissions: String(role.permissions || '0')
       });
     }
     cachedGuildRoles = { expiresAt: now + 60_000, map };
@@ -99,6 +101,57 @@ export async function fetchGuildRolesMap(env) {
   } catch {
     return cachedGuildRoles.map;
   }
+}
+
+/**
+ * Inspect the bot member's ManageRoles/Administrator permissions and highest role position
+ * in the target guild so website role changes validate manageability before calling Discord.
+ */
+export async function fetchBotRoleCapabilities(env, rolesMap = null) {
+  const map = rolesMap instanceof Map ? rolesMap : await fetchGuildRolesMap(env);
+  if (!env.clientId || !env.botToken) {
+    return { hasManageRoles: false, botHighestPosition: 0 };
+  }
+  const botMemberRes = await verifyGuildMemberWithBot(env, env.clientId);
+  if (!botMemberRes) {
+    return { hasManageRoles: false, botHighestPosition: 0 };
+  }
+
+  const ADMINISTRATOR_BIT = 1n << 3n;
+  const MANAGE_ROLES_BIT = 1n << 28n;
+  let combinedPerms = 0n;
+  let botHighestPosition = 0;
+
+  // Include @everyone permissions if present
+  const everyone = map.get(env.guildId);
+  if (everyone?.permissions) {
+    try {
+      combinedPerms |= BigInt(everyone.permissions);
+    } catch {
+      // Ignore malformed permissions string
+    }
+  }
+
+  for (const rid of botMemberRes.roles || []) {
+    const r = map.get(rid);
+    if (!r) continue;
+    if ((r.position ?? 0) > botHighestPosition) {
+      botHighestPosition = r.position ?? 0;
+    }
+    if (r.permissions) {
+      try {
+        combinedPerms |= BigInt(r.permissions);
+      } catch {
+        // Ignore malformed permissions string
+      }
+    }
+  }
+
+  const hasManageRoles =
+    (combinedPerms & ADMINISTRATOR_BIT) !== 0n ||
+    (combinedPerms & MANAGE_ROLES_BIT) !== 0n;
+
+  return { hasManageRoles, botHighestPosition };
 }
 
 /**
