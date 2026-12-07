@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import DashboardNav from './DashboardNav';
 import { formatDateTime } from '../lib/formatters';
 import {
   OwnerGiveawaysEventsPanel,
@@ -246,8 +245,6 @@ export default function OwnerMemberManager() {
 
   return (
     <main className="shell">
-      <DashboardNav isOwner />
-
       <div className="controls-bar">
         <div>
           <span className="pill">Exclusive Owner Control · ZENYTH_OWNER_DISCORD_ID</span>

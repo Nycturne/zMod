@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import DashboardNav from '../../components/DashboardNav';
 import StatCard from '../../components/StatCard';
+import { useZenythSession } from '../../components/ZenythSessionContext';
 import { formatDateTime } from '../../lib/formatters';
 
 function formatCountdown(targetMs) {
@@ -14,27 +14,22 @@ function formatCountdown(targetMs) {
 }
 
 export default function RewardsPage() {
+  const { refreshSession } = useZenythSession();
   const [data, setData] = useState(null);
-  const [me, setMe] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
   const [feedback, setFeedback] = useState({ type: '', text: '' });
 
   async function loadAll() {
     try {
-      const [meRes, ovRes] = await Promise.all([
-        fetch('/api/me', { cache: 'no-store' }),
-        fetch('/api/rewards/overview', { cache: 'no-store' })
-      ]);
-      if (meRes.status === 401 || ovRes.status === 401) {
+      const ovRes = await fetch('/api/rewards/overview', { cache: 'no-store' });
+      if (ovRes.status === 401) {
         setFeedback({ type: 'error', text: 'Please sign in with Discord to access Zenyth Rewards.' });
         setLoading(false);
         return;
       }
       if (!ovRes.ok) throw new Error('Failed to load rewards');
-      const meJson = meRes.ok ? await meRes.json() : null;
       const ovJson = await ovRes.json();
-      setMe(meJson?.user || null);
       setData(ovJson);
       setLoading(false);
     } catch {
@@ -60,7 +55,7 @@ export default function RewardsPage() {
           type: 'ok',
           text: `Claimed ${json.cycleLabel}: +${json.xpEarned} XP, +${json.tokensEarned} ZT (Streak: ${json.streak} days).`
         });
-        await loadAll();
+        await Promise.all([loadAll(), refreshSession()]);
       }
     } catch {
       setFeedback({ type: 'error', text: 'Network error claiming daily reward.' });
@@ -86,7 +81,7 @@ export default function RewardsPage() {
           type: 'ok',
           text: `Claimed "${json.title}": +${json.tokensEarned} ZT, +${json.xpEarned} XP, +${json.seasonXpEarned} Season XP.`
         });
-        await loadAll();
+        await Promise.all([loadAll(), refreshSession()]);
       }
     } catch {
       setFeedback({ type: 'error', text: 'Failed to claim mission.' });
@@ -96,17 +91,14 @@ export default function RewardsPage() {
   }
 
   if (loading) {
-    return (
-      <main className="shell">
-        <p className="muted">Loading Zenyth Rewards…</p>
-      </main>
-    );
+    return <main className="shell"><p className="muted">Loading Zenyth Rewards…</p></main>;
   }
 
   if (!data) {
     return (
       <main className="shell hero">
         <div className="hero-inner">
+          <img src="/assets/zenyth-logo.png" alt="Zenyth" className="hero-emblem" />
           <div className="error-box">{feedback.text || 'Authentication required.'}</div>
           <a href="/api/auth/discord" className="btn">Login with Discord</a>
         </div>
@@ -118,18 +110,17 @@ export default function RewardsPage() {
 
   return (
     <main className="shell">
-      <DashboardNav isOwner={Boolean(me?.isOwner)} />
-
       <div className="controls-bar">
         <div>
-          <h1 style={{ margin: 0, fontSize: 28 }}>Daily Rewards & Missions</h1>
-          <p className="muted" style={{ margin: '4px 0 0', fontSize: 14 }}>
-            XP boosts clan rank tier. Zenyth Tokens (ZT) unlock cosmetics in the Token Shop. Season XP advances Battle Pass levels.
+          <span className="pill pill-silver">Member Economy</span>
+          <h1 style={{ margin: '10px 0 4px', fontSize: 30, letterSpacing: '-0.02em' }}>Daily Rewards &amp; Missions</h1>
+          <p className="muted" style={{ margin: 0, fontSize: 14 }}>
+            XP advances competitive rank thresholds. Zenyth Tokens (ZT) unlock cosmetics in the Shop. Season XP fuels the Battle Pass.
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <Link href="/shop" className="btn btn-secondary btn-sm">Open Shop</Link>
-          <Link href="/battlepass" className="btn btn-secondary btn-sm">Battle Pass</Link>
+          <Link href="/battle-pass" className="btn btn-secondary btn-sm">Battle Pass</Link>
         </div>
       </div>
 
@@ -143,13 +134,14 @@ export default function RewardsPage() {
       ) : null}
 
       <section className="grid">
-        <StatCard label="Zenyth Tokens (ZT)" value={`${wallet.tokens} ZT`} subtext={`Lifetime earned: ${wallet.lifetimeTokensEarned} ZT`} />
-        <StatCard label="Permanent XP" value={`${wallet.xp} XP`} subtext="Non-spendable rank & level XP" />
-        <StatCard label="Season XP" value={`${wallet.seasonXp} SXP`} subtext="Battle Pass progression only" />
+        <StatCard label="Zenyth Tokens (ZT)" numericValue={wallet.tokens} suffix=" ZT" subtext={`Lifetime earned: ${wallet.lifetimeTokensEarned} ZT`} delayMs={30} />
+        <StatCard label="Permanent XP" numericValue={wallet.xp} suffix=" XP" subtext="Non-spendable rank & level XP" delayMs={60} />
+        <StatCard label="Season XP" numericValue={wallet.seasonXp} suffix=" SXP" subtext="Battle Pass progression only" delayMs={90} />
         <StatCard
           label="Daily Streak"
           value={`${daily.currentStreak} day(s)`}
           subtext={`Longest: ${daily.longestStreak}d · Freezes: ${daily.streakFreezes}`}
+          delayMs={120}
         />
       </section>
 

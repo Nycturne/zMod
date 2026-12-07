@@ -24,7 +24,7 @@ export default async function LoginPage({ searchParams }) {
     })
   ]);
   if (user) {
-    redirect('/dashboard');
+    redirect('/');
   }
 
   const params = await searchParams;
@@ -34,7 +34,8 @@ export default async function LoginPage({ searchParams }) {
   return (
     <main className="shell hero">
       <div className="hero-inner">
-        <span className="pill">Secure Member Access</span>
+        <img src="/assets/zenyth-logo.png" alt="Zenyth Emblem" className="hero-emblem" />
+        <span className="pill pill-silver">Secure Member Access</span>
         <h1>{website.brandTitle}</h1>
         <p>{website.loginDescription}</p>
 

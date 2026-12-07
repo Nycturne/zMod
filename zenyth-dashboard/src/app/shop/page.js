@@ -1,32 +1,29 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import DashboardNav from '../../components/DashboardNav';
+import AnimatedNumber from '../../components/AnimatedNumber';
+import { useZenythSession } from '../../components/ZenythSessionContext';
 import { formatDateTime } from '../../lib/formatters';
 
 export default function ShopPage() {
+  const { refreshSession } = useZenythSession();
   const [catalog, setCatalog] = useState(null);
-  const [me, setMe] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
+  const [confirmItem, setConfirmItem] = useState(null);
   const [feedback, setFeedback] = useState({ type: '', text: '' });
 
   async function loadShop() {
     try {
-      const [meRes, shopRes] = await Promise.all([
-        fetch('/api/me', { cache: 'no-store' }),
-        fetch('/api/rewards/shop', { cache: 'no-store' })
-      ]);
-      if (meRes.status === 401 || shopRes.status === 401) {
+      const res = await fetch('/api/rewards/shop', { cache: 'no-store' });
+      if (res.status === 401) {
         setFeedback({ type: 'error', text: 'Please sign in with Discord to access the Zenyth Shop.' });
         setLoading(false);
         return;
       }
-      if (!shopRes.ok) throw new Error('Failed to load shop');
-      const meJson = meRes.ok ? await meRes.json() : null;
-      const shopJson = await shopRes.json();
-      setMe(meJson?.user || null);
-      setCatalog(shopJson);
+      if (!res.ok) throw new Error('Failed loading shop');
+      const json = await res.json();
+      setCatalog(json);
       setLoading(false);
     } catch {
       setFeedback({ type: 'error', text: 'Failed to load Zenyth Shop catalog.' });
@@ -38,7 +35,9 @@ export default function ShopPage() {
     loadShop();
   }, []);
 
-  async function handleBuy(itemId) {
+  async function confirmPurchase() {
+    if (!confirmItem) return;
+    const itemId = confirmItem.id;
     setBusyId(itemId);
     setFeedback({ type: '', text: '' });
     try {
@@ -53,14 +52,15 @@ export default function ShopPage() {
       } else {
         setFeedback({
           type: 'ok',
-          text: `Purchased ${json.item?.name} for ${json.tokensSpent} ZT. Receipt: ${json.purchaseId}.`
+          text: `Unlocked ${json.item?.name} for ${json.tokensSpent} ZT. Receipt: ${json.purchaseId}.`
         });
-        await loadShop();
+        await Promise.all([loadShop(), refreshSession()]);
       }
     } catch {
       setFeedback({ type: 'error', text: 'Purchase request failed.' });
     } finally {
       setBusyId('');
+      setConfirmItem(null);
     }
   }
 
@@ -78,7 +78,7 @@ export default function ShopPage() {
         setFeedback({ type: 'error', text: json.error || 'Could not update equipped cosmetic.' });
       } else {
         setFeedback({ type: 'ok', text: `${json.equipped ? 'Equipped' : 'Unequipped'} cosmetic item.` });
-        await loadShop();
+        await Promise.all([loadShop(), refreshSession()]);
       }
     } catch {
       setFeedback({ type: 'error', text: 'Failed to update cosmetic state.' });
@@ -88,13 +88,14 @@ export default function ShopPage() {
   }
 
   if (loading) {
-    return <main className="shell"><p className="muted">Loading Zenyth Shop…</p></main>;
+    return <main className="shell"><p className="muted">Loading Zenyth Clan Shop…</p></main>;
   }
 
   if (!catalog) {
     return (
       <main className="shell hero">
         <div className="hero-inner">
+          <img src="/assets/zenyth-logo.png" alt="Zenyth" className="hero-emblem" />
           <div className="error-box">{feedback.text || 'Authentication required.'}</div>
           <a href="/api/auth/discord" className="btn">Login with Discord</a>
         </div>
@@ -102,19 +103,26 @@ export default function ShopPage() {
     );
   }
 
+  const ownedItemIds = new Set((catalog.inventory || []).map((i) => i.itemId));
+
   return (
     <main className="shell">
-      <DashboardNav isOwner={Boolean(me?.isOwner)} />
-
       <div className="controls-bar">
         <div>
-          <h1 style={{ margin: 0, fontSize: 28 }}>Zenyth Cosmetic Shop & Inventory</h1>
-          <p className="muted" style={{ margin: '4px 0 0', fontSize: 14 }}>
-            Strictly cosmetic & community perks. Zero ELO, wins, ranks, loot boxes, or moderator powers are ever sold.
+          <span className="pill pill-silver">Cosmetic-Only Economy</span>
+          <h1 style={{ margin: '10px 0 4px', fontSize: 30, letterSpacing: '-0.02em' }}>Zenyth Clan Shop</h1>
+          <p className="muted" style={{ margin: 0, fontSize: 14 }}>
+            Unlock profile titles, badges, obsidian frames, and streak recovery items. Zero ELO, wins, or ranks are ever sold.
           </p>
         </div>
-        <div className="pill" style={{ fontSize: 14, padding: '8px 14px' }}>
-          Balance: <strong style={{ marginLeft: 6 }}>{catalog.tokensBalance} ZT</strong>
+
+        <div className="card" style={{ padding: '12px 18px', borderRadius: 14 }}>
+          <div className="muted" style={{ fontSize: 10.5, letterSpacing: '0.1em', textTransform: 'uppercase' }}>
+            Available Balance
+          </div>
+          <div style={{ fontSize: 24, fontWeight: 800, marginTop: 2 }}>
+            <AnimatedNumber value={catalog.tokensBalance} suffix=" ZT" />
+          </div>
         </div>
       </div>
 
@@ -124,24 +132,23 @@ export default function ShopPage() {
         </div>
       ) : null}
 
-      <section className="card">
+      <section className="card stagger-card">
         <h2 style={{ margin: '0 0 14px', fontSize: 20 }}>Earnable Token Shop</h2>
-        <div className="grid">
+        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))' }}>
           {catalog.tokenItems.map((item) => {
             const affordable = catalog.tokensBalance >= (Number(item.priceTokens) || 0);
             const durLabel = item.durationHours ? `${Math.round(item.durationHours / 24)}d duration` : 'Permanent';
+            const ownedSingle = item.maxPerMember === 1 && ownedItemIds.has(item.id);
             return (
               <div
                 key={item.id}
+                className="card card-interactive"
                 style={{
-                  padding: 16,
-                  borderRadius: 10,
-                  border: '1px solid var(--border)',
                   background: 'var(--surface-elevated)',
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
-                  gap: 12
+                  gap: 14
                 }}
               >
                 <div>
@@ -149,19 +156,24 @@ export default function ShopPage() {
                     <span className="pill">{item.category}</span>
                     <span className="muted" style={{ fontSize: 12 }}>{durLabel}</span>
                   </div>
-                  <h3 style={{ margin: '10px 0 6px', fontSize: 17 }}>{item.name}</h3>
+                  <h3 style={{ margin: '12px 0 6px', fontSize: 17 }}>{item.name}</h3>
                   <p className="muted" style={{ margin: 0, fontSize: 13 }}>{item.description}</p>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
-                  <strong>{item.priceTokens} ZT</strong>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    disabled={!affordable || busyId === item.id}
-                    onClick={() => handleBuy(item.id)}
-                  >
-                    {busyId === item.id ? 'Processing…' : affordable ? 'Purchase' : 'Need ZT'}
-                  </button>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}>
+                  <strong style={{ fontSize: 16 }}>{item.priceTokens} ZT</strong>
+                  {ownedSingle ? (
+                    <span className="pill pill-silver">Owned</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      disabled={!affordable || busyId === item.id}
+                      onClick={() => setConfirmItem(item)}
+                    >
+                      {busyId === item.id ? 'Processing…' : affordable ? 'Purchase' : 'Need ZT'}
+                    </button>
+                  )}
                 </div>
               </div>
             );
@@ -169,10 +181,10 @@ export default function ShopPage() {
         </div>
       </section>
 
-      <section className="card" style={{ marginTop: 18 }}>
+      <section className="card stagger-card" style={{ marginTop: 18, animationDelay: '60ms' }}>
         <div className="controls-bar">
           <div>
-            <h2 style={{ margin: 0, fontSize: 20 }}>Premium Cosmetic Shop (Separated Real-Money Catalog)</h2>
+            <h2 style={{ margin: 0, fontSize: 20 }}>Premium Cosmetic Collection</h2>
             <p className="muted" style={{ margin: '4px 0 0', fontSize: 13 }}>
               {catalog.compliance?.checkoutAllowed
                 ? 'Verified payment provider checkout active. Cosmetic-only.'
@@ -182,16 +194,12 @@ export default function ShopPage() {
           <span className="pill">{catalog.compliance?.checkoutAllowed ? 'Checkout Live' : 'Compliance Gated'}</span>
         </div>
 
-        <div className="grid">
+        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))' }}>
           {catalog.premiumItems.map((item) => (
             <div
               key={item.id}
-              style={{
-                padding: 16,
-                borderRadius: 10,
-                border: '1px solid var(--border)',
-                background: 'var(--bg)'
-              }}
+              className="card"
+              style={{ background: '#0b0b0d' }}
             >
               <span className="pill">Premium Cosmetic · {item.category}</span>
               <h3 style={{ margin: '10px 0 6px', fontSize: 17 }}>{item.name}</h3>
@@ -199,7 +207,7 @@ export default function ShopPage() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <strong>${((Number(item.priceUsdCents) || 0) / 100).toFixed(2)} USD</strong>
                 <button type="button" className="btn btn-secondary btn-sm" disabled>
-                  {catalog.compliance?.checkoutAllowed ? 'Checkout' : 'Unavailable (Region/Compliance Pending)'}
+                  {catalog.compliance?.checkoutAllowed ? 'Checkout' : 'Unavailable'}
                 </button>
               </div>
             </div>
@@ -207,16 +215,16 @@ export default function ShopPage() {
         </div>
       </section>
 
-      <section className="card" style={{ marginTop: 18 }}>
-        <h2 style={{ margin: '0 0 12px', fontSize: 18 }}>Your Inventory & Active Cosmetics</h2>
+      <section className="card stagger-card" style={{ marginTop: 18, animationDelay: '100ms' }}>
+        <h2 style={{ margin: '0 0 12px', fontSize: 19 }}>Owned Badges, Titles &amp; Inventory</h2>
         <div className="table-wrap">
-          <table>
+          <table className="table">
             <thead>
               <tr>
                 <th>Item</th>
                 <th>Category</th>
                 <th>Source</th>
-                <th>Quantity</th>
+                <th>Qty</th>
                 <th>Duration / Expiry</th>
                 <th>Action</th>
               </tr>
@@ -238,14 +246,14 @@ export default function ShopPage() {
                         {equippable ? (
                           <button
                             type="button"
-                            className="btn btn-secondary btn-sm"
+                            className={`btn btn-sm ${inv.equipped ? '' : 'btn-secondary'}`}
                             disabled={busyId === `equip:${inv.itemId}`}
                             onClick={() => handleEquip(inv.itemId, !inv.equipped)}
                           >
                             {inv.equipped ? 'Unequip' : 'Equip'}
                           </button>
                         ) : (
-                          <span className="muted" style={{ fontSize: 12 }}>Consumable/Perk</span>
+                          <span className="muted" style={{ fontSize: 12 }}>Consumable</span>
                         )}
                       </td>
                     </tr>
@@ -257,10 +265,10 @@ export default function ShopPage() {
         </div>
       </section>
 
-      <section className="card" style={{ marginTop: 18 }}>
-        <h2 style={{ margin: '0 0 12px', fontSize: 18 }}>Purchase History</h2>
+      <section className="card stagger-card" style={{ marginTop: 18, animationDelay: '140ms' }}>
+        <h2 style={{ margin: '0 0 12px', fontSize: 19 }}>Purchase History</h2>
         <div className="table-wrap">
-          <table>
+          <table className="table">
             <thead>
               <tr>
                 <th>Date</th>
@@ -288,6 +296,50 @@ export default function ShopPage() {
           </table>
         </div>
       </section>
+
+      {confirmItem ? (
+        <div className="modal-backdrop" onClick={() => !busyId && setConfirmItem(null)}>
+          <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
+            <span className="pill pill-silver">Confirm Purchase</span>
+            <h2 style={{ margin: '12px 0 6px', fontSize: 22 }}>{confirmItem.name}</h2>
+            <p className="muted" style={{ margin: '0 0 16px', fontSize: 14 }}>{confirmItem.description}</p>
+
+            <div className="card" style={{ background: '#0b0b0d', padding: 14, marginBottom: 18 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5 }}>
+                <span className="muted">Item Cost</span>
+                <strong>{confirmItem.priceTokens} ZT</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginTop: 8 }}>
+                <span className="muted">Current Balance</span>
+                <span>{catalog.tokensBalance} ZT</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
+                <span className="muted">Remaining Balance</span>
+                <strong>{catalog.tokensBalance - (Number(confirmItem.priceTokens) || 0)} ZT</strong>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={Boolean(busyId)}
+                onClick={() => setConfirmItem(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn"
+                disabled={Boolean(busyId)}
+                onClick={confirmPurchase}
+              >
+                {busyId === confirmItem.id ? 'Processing…' : 'Confirm Purchase'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </main>
   );
 }

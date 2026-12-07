@@ -67,6 +67,7 @@ export function getGuildRefs(guildId = process.env.DISCORD_GUILD_ID?.trim(), env
     rankTiers: db.collection(`${root}/rankTiers`),
     activity: db.collection(`${root}/activity`),
     config: db.collection(`${root}/config`),
+    events: db.collection(`${root}/events`),
     sessions: db.collection(`${root}/sessions`),
     logs: db.collection(`${root}/logs`),
     tokenLedger: db.collection(`${root}/tokenLedger`),
